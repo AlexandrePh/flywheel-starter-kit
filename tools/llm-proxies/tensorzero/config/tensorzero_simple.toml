@@ -1,0 +1,48 @@
+# Simple TensorZero Configuration for Ollama
+# Minimal config to get started
+
+[gateway]
+bind_address = "0.0.0.0:3000"
+
+# =====================================
+# Models
+# =====================================
+
+[models.gemma3-27b]
+providers = ["ollama"]
+
+[models.gemma3-12b]
+providers = ["ollama"]
+
+[models.qwen3-coder]
+providers = ["ollama"]
+
+# =====================================
+# Provider
+# =====================================
+
+[providers.ollama]
+type = "ollama"
+base_url = "http://host.docker.internal:11434"
+
+# =====================================
+# Simple Chat Function
+# =====================================
+
+[functions.chat]
+type = "chat"
+
+[functions.chat.variants.default]
+type = "chat_completion"
+model = "gemma3-12b"
+temperature = 0.7
+
+[functions.chat.variants.smart]
+type = "chat_completion"
+model = "gemma3-27b"
+temperature = 0.7
+
+[functions.chat.variants.code]
+type = "chat_completion"
+model = "qwen3-coder"
+temperature = 0.3

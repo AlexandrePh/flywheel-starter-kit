@@ -1,0 +1,119 @@
+name: Contracts CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/contracts.yml'
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install Spectral
+        run: npm install -g @stoplight/spectral-cli
+
+      - name: Lint OpenAPI spec
+        run: spectral lint contracts/openapi.yaml
+
+      - name: Lint AsyncAPI spec
+        run: spectral lint contracts/asyncapi.yaml
+
+  validate-schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install AJV CLI
+        run: npm install -g ajv-cli
+
+      - name: Validate JSON Schemas
+        run: |
+          for schema in contracts/schemas/*.json; do
+            echo "Validating $schema"
+            ajv compile -s "$schema"
+          done
+
+  check-breaking-changes:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install oasdiff
+        run: |
+          curl -L https://github.com/Tufin/oasdiff/releases/latest/download/oasdiff_linux_amd64.tar.gz | tar xz
+          sudo mv oasdiff /usr/local/bin/
+
+      - name: Check for breaking changes
+        run: |
+          git checkout origin/${{ github.base_ref }}
+          cp contracts/openapi.yaml /tmp/openapi-base.yaml
+          git checkout ${{ github.head_ref }}
+          oasdiff breaking /tmp/openapi-base.yaml contracts/openapi.yaml
+
+  generate-clients:
+    runs-on: ubuntu-latest
+    needs: [lint, validate-schemas]
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install tools
+        run: |
+          go install github.com/deepmap/oapi-codegen/cmd/oapi-codegen@latest
+          npm install -g openapi-typescript @openapitools/openapi-generator-cli
+
+      - name: Generate Go client
+        run: |
+          oapi-codegen -generate types,client -o clients/go/orders.gen.go -package orders contracts/openapi.yaml
+
+      - name: Generate TypeScript types
+        run: |
+          openapi-typescript contracts/openapi.yaml -o clients/ts/openapi.d.ts
+
+      - name: Generate Python client
+        run: |
+          openapi-generator-cli generate -g python -i contracts/openapi.yaml -o clients/python
+
+      - name: Upload generated clients
+        uses: actions/upload-artifact@v3
+        with:
+          name: generated-clients
+          path: clients/

@@ -1,0 +1,70 @@
+version: '3.8'
+
+# Docker Compose override for Ollama-only configuration
+# Use with: docker-compose -f docker-compose.yml -f docker-compose-ollama.yml up
+
+services:
+  # Override LiteLLM to use Ollama config
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: sharpi-litellm
+    ports:
+      - "4000:4000"
+    volumes:
+      - ../../tools/llm-proxies/litellm/config/litellm_config_ollama.yaml:/app/config.yaml
+    environment:
+      # No API keys needed for Ollama
+      LITELLM_MASTER_KEY: ollama-local-key
+      DATABASE_URL: postgresql://sharpi:sharpi_pass@postgres:5432/litellm
+      REDIS_URL: redis://redis:6379
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "2"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Allows access to host's Ollama
+
+  # Override ClickHouse port if needed
+  clickhouse:
+    ports:
+      - "8124:8123"  # Using 8124 to avoid conflicts
+      - "9001:9000"   # Using 9001 to avoid conflicts
+
+  # Override TensorZero to use Ollama config
+  tensorzero:
+    image: tensorzero/gateway:latest
+    container_name: sharpi-tensorzero
+    ports:
+      - "3001:3000"
+    volumes:
+      - ../../tools/llm-proxies/tensorzero/config/tensorzero_ollama.toml:/app/config/tensorzero.toml
+    environment:
+      TENSORZERO_CLICKHOUSE_URL: clickhouse://default:@clickhouse:9000/tensorzero
+      TENSORZERO_CONFIG_PATH: /app/config/tensorzero.toml
+      TENSORZERO_BIND_ADDRESS: "0.0.0.0:3000"
+      # No API keys needed for Ollama
+      TENSORZERO_DISABLE_PSEUDONYMOUS_USAGE_ANALYTICS: true
+    command: ["--config-path", "/app/config/tensorzero.toml"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Allows access to host's Ollama

@@ -1,0 +1,142 @@
+asyncapi: 3.0.0
+info:
+  title: Sharpi Orders Events
+  version: 1.0.0
+  description: Event-driven architecture for order processing
+servers:
+  redis:
+    host: localhost:6379
+    protocol: redis
+    description: Redis Streams for event bus
+channels:
+  orders.drafted:
+    address: orders.drafted
+    messages:
+      OrderDrafted:
+        name: OrderDrafted
+        title: Order drafted from natural language text
+        summary: Event emitted when a new order draft is created
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            ce_specversion:
+              type: string
+              const: "1.0"
+            ce_id:
+              type: string
+            ce_source:
+              type: string
+            ce_type:
+              type: string
+              const: com.sharpi.orders.OrderDrafted.v1
+            ce_subject:
+              type: string
+            ce_time:
+              type: string
+              format: date-time
+        payload:
+          $ref: './schemas/OrderDraftRequest.schema.json'
+    description: Stream for newly drafted orders
+
+  orders.parsed:
+    address: orders.parsed
+    messages:
+      OrderParsed:
+        name: OrderParsed
+        title: Order successfully parsed
+        summary: Event emitted when natural language is successfully parsed into canonical order
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            ce_specversion:
+              type: string
+              const: "1.0"
+            ce_id:
+              type: string
+            ce_source:
+              type: string
+            ce_type:
+              type: string
+              const: com.sharpi.orders.OrderParsed.v1
+            ce_subject:
+              type: string
+            ce_time:
+              type: string
+              format: date-time
+        payload:
+          $ref: './schemas/OrderParsedPayload.schema.json'
+    description: Stream for successfully parsed orders
+
+  orders.parse_failed:
+    address: orders.parse_failed
+    messages:
+      OrderParseFailed:
+        name: OrderParseFailed
+        title: Order parsing failed
+        summary: Event emitted when parsing of natural language fails
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            ce_specversion:
+              type: string
+              const: "1.0"
+            ce_id:
+              type: string
+            ce_source:
+              type: string
+            ce_type:
+              type: string
+              const: com.sharpi.orders.OrderParseFailed.v1
+            ce_subject:
+              type: string
+            ce_time:
+              type: string
+              format: date-time
+        payload:
+          type: object
+          required:
+            - tenant
+            - order_id
+            - reason
+          properties:
+            tenant:
+              type: string
+              description: Tenant identifier
+            order_id:
+              type: string
+              description: Order identifier
+            reason:
+              type: string
+              description: Reason for parsing failure
+            correlation_id:
+              type: string
+              description: Correlation ID for tracking
+    description: Stream for failed parsing attempts
+
+  orders.status.{order_id}:
+    address: orders.status.{order_id}
+    messages:
+      OrderStatusUpdate:
+        name: OrderStatusUpdate
+        title: Order status update
+        summary: Per-order status updates for SSE streaming
+        contentType: application/json
+        payload:
+          type: object
+          properties:
+            status:
+              type: string
+              enum: [drafted, parsed, failed]
+            order:
+              type: object
+              description: Canonical order (when status is parsed)
+            reason:
+              type: string
+              description: Failure reason (when status is failed)
+    description: Per-order status stream for frontend updates
+    parameters:
+      order_id:
+        description: The unique order identifier

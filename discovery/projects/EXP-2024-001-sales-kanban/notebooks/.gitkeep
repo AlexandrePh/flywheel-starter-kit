@@ -1,0 +1,29 @@
+# Notebooks Directory
+
+Place Marimo notebooks here for:
+- Data exploration and analysis
+- Quick prototypes and experiments
+- Visualizations and charts
+- ML model experiments
+
+## Using Marimo
+
+Marimo is the default notebook environment for this project. Setup:
+
+```bash
+# From starter/ directory
+./tools/setup-marimo.sh
+source venv-notebooks/bin/activate
+```
+
+## Creating Notebooks
+
+```bash
+# Create a new Marimo notebook
+marimo edit YYYY-MM-DD-description.py
+
+# Run an existing notebook
+marimo run notebook-name.py
+```
+
+Naming convention: YYYY-MM-DD-description.py (Marimo uses .py files)

@@ -1,0 +1,119 @@
+version: '3.8'
+
+# Standalone docker-compose for testing LLM proxies with Ollama
+# Usage: docker-compose -f docker-compose-standalone.yml up
+
+services:
+  # PostgreSQL for LiteLLM tracking (optional)
+  postgres:
+    image: postgres:15-alpine
+    container_name: llm-postgres
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: litellm_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    container_name: llm-redis
+    ports:
+      - "6380:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # LiteLLM Proxy with Ollama
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: litellm-ollama
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./litellm/config/litellm_config_ollama.yaml:/app/config.yaml
+    environment:
+      LITELLM_MASTER_KEY: ollama-local-key
+      DATABASE_URL: postgresql://litellm:litellm_pass@postgres:5432/litellm
+      REDIS_URL: redis://redis:6379
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "2"]
+    depends_on:
+      - postgres
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # ClickHouse for TensorZero metrics
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    container_name: tensorzero-clickhouse
+    ports:
+      - "8124:8123"  # HTTP interface
+      - "9001:9000"   # Native protocol
+    environment:
+      CLICKHOUSE_DB: tensorzero
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "-q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # TensorZero Gateway with Ollama
+  tensorzero:
+    image: tensorzero/gateway:latest
+    container_name: tensorzero-ollama
+    ports:
+      - "3456:3000"
+    volumes:
+      - ./tensorzero/config/minimal.toml:/app/config/tensorzero.toml
+    environment:
+      TENSORZERO_CLICKHOUSE_URL: clickhouse://default:@clickhouse:9000/tensorzero
+      TENSORZERO_CONFIG_PATH: /app/config/tensorzero.toml
+      TENSORZERO_BIND_ADDRESS: "0.0.0.0:3000"
+      TENSORZERO_DISABLE_PSEUDONYMOUS_USAGE_ANALYTICS: true
+    command: ["--config-file", "/app/config/tensorzero.toml"]
+    depends_on:
+      - clickhouse
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  clickhouse_data:
+  clickhouse_logs:
+
+networks:
+  default:
+    name: llm-network

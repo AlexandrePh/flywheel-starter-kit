@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sharpi/contracts/schemas/OrderDraftRequest.schema.json",
+  "title": "OrderDraftRequest",
+  "description": "Request to create an order draft from natural language text",
+  "type": "object",
+  "required": ["tenant", "text"],
+  "properties": {
+    "tenant": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Tenant identifier"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Natural language order text"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Optional idempotency key for deduplication"
+    }
+  },
+  "additionalProperties": false
+}

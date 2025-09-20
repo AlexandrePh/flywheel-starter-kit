@@ -1,0 +1,18 @@
+# Minimal TensorZero config for Ollama
+
+[gateway]
+bind_address = "0.0.0.0:3000"
+
+[providers.ollama]
+type = "ollama"
+base_url = "http://host.docker.internal:11434"
+
+[models.test]
+providers.ollama.model_id = "gemma3:12b"
+
+[functions.test]
+type = "chat"
+
+[functions.test.variants.test]
+type = "chat_completion"
+model = "test"

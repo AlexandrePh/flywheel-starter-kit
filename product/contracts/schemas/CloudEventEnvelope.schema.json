@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sharpi/contracts/schemas/CloudEventEnvelope.schema.json",
+  "title": "CloudEventEnvelope",
+  "description": "CloudEvents v1.0 envelope for event bus messages",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type"],
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "description": "Unique identifier for the event"
+    },
+    "source": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Identifies the context in which an event happened"
+    },
+    "type": {
+      "type": "string",
+      "description": "Type of event related to the originating occurrence"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "default": "application/json"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Subject of the event in the context of the event producer"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of when the occurrence happened"
+    },
+    "data": {
+      "description": "The event payload"
+    }
+  },
+  "additionalProperties": true
+}

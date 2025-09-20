@@ -1,0 +1,4 @@
+# Experiment Logs Directory
+
+Store experiment logs and analysis results here.
+Only for standalone experiments - in-product experiments should use production logging.

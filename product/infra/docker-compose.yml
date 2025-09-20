@@ -1,0 +1,197 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: sharpi-postgres
+    environment:
+      POSTGRES_DB: sharpi
+      POSTGRES_USER: sharpi
+      POSTGRES_PASSWORD: sharpi_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./migrate.sql:/docker-entrypoint-initdb.d/01-migrate.sql
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sharpi"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sharpi-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: sharpi-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sharpi-network
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+    container_name: sharpi-web
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://sharpi:sharpi_pass@postgres:5432/sharpi
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    volumes:
+      - ../apps/web:/app
+      - /app/node_modules
+      - /app/.next
+
+  outbox-forwarder:
+    build:
+      context: ../apps/outbox-forwarder-go
+      dockerfile: Dockerfile
+    container_name: sharpi-outbox-forwarder
+    environment:
+      DATABASE_URL: postgresql://sharpi:sharpi_pass@postgres:5432/sharpi?sslmode=disable
+      REDIS_URL: redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    restart: unless-stopped
+
+  parser:
+    build:
+      context: ../apps/parser-py
+      dockerfile: Dockerfile
+    container_name: sharpi-parser
+    environment:
+      DATABASE_URL: postgresql://sharpi:sharpi_pass@postgres:5432/sharpi
+      REDIS_URL: redis://redis:6379
+      PYTHONUNBUFFERED: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    restart: unless-stopped
+
+  notifier:
+    build:
+      context: ../apps/notifier-go
+      dockerfile: Dockerfile
+    container_name: sharpi-notifier
+    environment:
+      REDIS_URL: redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    restart: unless-stopped
+
+  # LLM Proxy Services
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: sharpi-litellm
+    ports:
+      - "4000:4000"
+    volumes:
+      - ../../tools/llm-proxies/litellm/config/litellm_config.yaml:/app/config.yaml
+    env_file:
+      - ../../tools/llm-proxies/litellm/.env
+    environment:
+      DATABASE_URL: postgresql://sharpi:sharpi_pass@postgres:5432/litellm
+      REDIS_URL: redis://redis:6379
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "4"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # TensorZero Services
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    container_name: sharpi-clickhouse
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native protocol
+    environment:
+      CLICKHOUSE_DB: tensorzero
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+    networks:
+      - sharpi-network
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "-q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  tensorzero:
+    image: tensorzero/gateway:latest
+    container_name: sharpi-tensorzero
+    ports:
+      - "3001:3000"  # Using 3001 to avoid conflict with web app
+    volumes:
+      - ../../tools/llm-proxies/tensorzero/config/tensorzero.toml:/app/config/tensorzero.toml
+    env_file:
+      - ../../tools/llm-proxies/tensorzero/.env
+    environment:
+      TENSORZERO_CLICKHOUSE_URL: clickhouse://default:@clickhouse:9000/tensorzero
+      TENSORZERO_CONFIG_PATH: /app/config/tensorzero.toml
+      TENSORZERO_BIND_ADDRESS: "0.0.0.0:3000"
+    command: ["--config-path", "/app/config/tensorzero.toml"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    networks:
+      - sharpi-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  clickhouse_data:
+  clickhouse_logs:
+
+networks:
+  sharpi-network:
+    driver: bridge

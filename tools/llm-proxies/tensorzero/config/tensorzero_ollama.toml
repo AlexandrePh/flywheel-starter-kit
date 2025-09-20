@@ -1,0 +1,205 @@
+# TensorZero Configuration for Ollama (Local Models)
+# Uses only local Ollama models - no internet required!
+
+[gateway]
+# Bind address for the gateway
+bind_address = "0.0.0.0:3000"
+
+# =====================================
+# Model Configurations (Ollama)
+# =====================================
+
+# Gemma 3 27B - Best quality
+[models.gemma3-27b]
+routing = ["ollama"]
+
+# Qwen 3 Coder - For code generation
+[models.qwen3-coder]
+routing = ["ollama"]
+
+# Gemma 3 12B - Faster responses
+[models.gemma3-12b]
+routing = ["ollama"]
+
+# =====================================
+# Provider Configuration
+# =====================================
+
+[providers.ollama]
+type = "ollama"
+base_url = "http://host.docker.internal:11434"
+# No API key needed for local Ollama
+
+# =====================================
+# Function Definitions
+# =====================================
+
+# General chat function
+[functions.chat]
+type = "chat"
+
+# Chat variants with different models
+[functions.chat.variants.smart]
+type = "chat_completion"
+model = "gemma3-27b"
+# Model-specific parameters for Ollama
+temperature = 0.7
+top_p = 0.9
+num_predict = 2048
+num_ctx = 4096
+
+[functions.chat.variants.fast]
+type = "chat_completion"
+model = "gemma3-12b"
+temperature = 0.7
+num_predict = 1024  # Shorter responses for speed
+num_ctx = 2048
+
+[functions.chat.variants.balanced]
+type = "chat_completion"
+model = "gemma3-12b"
+temperature = 0.5
+num_predict = 1536
+
+# Code generation function
+[functions.code_gen]
+type = "chat"
+system_template = "You are an expert programmer. Generate clean, efficient, and well-documented code."
+
+[functions.code_gen.variants.default]
+type = "chat_completion"
+model = "qwen3-coder"
+temperature = 0.2  # Lower temperature for code accuracy
+top_p = 0.95
+num_predict = 2048
+
+[functions.code_gen.variants.creative]
+type = "chat_completion"
+model = "qwen3-coder"
+temperature = 0.7  # Higher temperature for creative solutions
+num_predict = 2048
+
+# Analysis function
+[functions.analyze]
+type = "chat"
+system_template = """
+You are an analytical assistant. Provide thorough analysis with:
+1. Key insights
+2. Supporting evidence
+3. Actionable recommendations
+"""
+
+[functions.analyze.variants.thorough]
+type = "chat_completion"
+model = "gemma3-27b"
+temperature = 0.3
+num_predict = 3000
+num_ctx = 4096
+
+[functions.analyze.variants.quick]
+type = "chat_completion"
+model = "gemma3-12b"
+temperature = 0.3
+num_predict = 1000
+
+# JSON extraction function (structured output)
+[functions.extract_json]
+type = "json"
+
+[functions.extract_json.variants.default]
+type = "chat_completion"
+model = "gemma3-27b"
+temperature = 0  # Zero temperature for consistent JSON
+num_predict = 1024
+
+# Summarization function
+[functions.summarize]
+type = "chat"
+system_template = "You are a summarization expert. Provide clear, concise summaries."
+
+[functions.summarize.variants.brief]
+type = "chat_completion"
+model = "gemma3-12b"
+temperature = 0.3
+num_predict = 500
+
+[functions.summarize.variants.detailed]
+type = "chat_completion"
+model = "gemma3-27b"
+temperature = 0.3
+num_predict = 1500
+
+# =====================================
+# Templates for Common Tasks
+# =====================================
+
+[templates.code_review]
+content = """
+Review this code for:
+1. Correctness and bugs
+2. Performance issues
+3. Code style and best practices
+4. Security concerns
+5. Suggestions for improvement
+
+Code:
+{code}
+"""
+
+[templates.explain_code]
+content = """
+Explain this code in simple terms:
+1. What it does
+2. How it works
+3. Key concepts used
+4. Potential use cases
+
+Code:
+{code}
+"""
+
+[templates.debug]
+content = """
+Debug this code:
+1. Identify the issue
+2. Explain why it's happening
+3. Provide a fix
+4. Suggest how to prevent similar issues
+
+Code:
+{code}
+
+Error/Issue:
+{error}
+"""
+
+# =====================================
+# Evaluations (instead of experiments)
+# =====================================
+# Note: TensorZero uses "evaluations" not "experiments"
+
+# =====================================
+# Metrics for Evaluation
+# =====================================
+
+[metrics.latency]
+type = "float"
+description = "Response time in milliseconds"
+optimize = "minimize"
+
+[metrics.quality]
+type = "float"
+description = "Response quality rating (0-1)"
+optimize = "maximize"
+
+[metrics.accuracy]
+type = "boolean"
+description = "Whether the response was accurate"
+
+[metrics.creativity]
+type = "float"
+description = "Creativity score (0-1)"
+optimize = "maximize"
+
+# Performance settings would go here if supported
+# Currently using default settings

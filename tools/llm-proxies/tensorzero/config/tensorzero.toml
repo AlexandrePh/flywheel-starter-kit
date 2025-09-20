@@ -1,0 +1,241 @@
+# TensorZero Configuration
+# Documentation: https://www.tensorzero.com/docs
+
+[gateway]
+# Bind address for the gateway
+bind_address = "0.0.0.0:3000"
+
+# Optional: Custom path prefix for all endpoints
+# path_prefix = "/api/v1"
+
+# =====================================
+# Model Configurations
+# =====================================
+
+# OpenAI Models
+[models.gpt-4o]
+routing = ["openai"]
+
+[models.gpt-4o-mini]
+routing = ["openai"]
+
+[models.gpt-3-5-turbo]
+routing = ["openai"]
+
+# Anthropic Models
+[models.claude-3-opus]
+routing = ["anthropic"]
+
+[models.claude-3-sonnet]
+routing = ["anthropic"]
+
+[models.claude-3-haiku]
+routing = ["anthropic"]
+
+# Example: Azure OpenAI Models
+# [models.azure-gpt-4]
+# routing = ["azure-openai"]
+
+# Example: Local Ollama Models
+# [models.llama2]
+# routing = ["ollama"]
+
+# =====================================
+# Provider Configurations
+# =====================================
+
+[providers.openai]
+type = "openai"
+api_key_env = "OPENAI_API_KEY"
+# Optional: Custom base URL
+# base_url = "https://api.openai.com/v1"
+
+[providers.anthropic]
+type = "anthropic"
+api_key_env = "ANTHROPIC_API_KEY"
+# Optional: Custom base URL
+# base_url = "https://api.anthropic.com"
+
+# Example: Azure OpenAI Provider
+# [providers.azure-openai]
+# type = "azure-openai"
+# api_key_env = "AZURE_OPENAI_API_KEY"
+# endpoint_env = "AZURE_OPENAI_ENDPOINT"
+# api_version = "2024-02-15-preview"
+
+# Example: Ollama Provider (for local models)
+# [providers.ollama]
+# type = "ollama"
+# base_url = "http://host.docker.internal:11434"
+
+# Example: Custom OpenAI-compatible Provider
+# [providers.custom]
+# type = "openai-compatible"
+# api_key_env = "CUSTOM_API_KEY"
+# base_url = "https://your-api.example.com/v1"
+
+# =====================================
+# Function Definitions
+# =====================================
+
+# Chat function for conversational AI
+[functions.chat]
+type = "chat"
+# Optional: Define a system prompt template
+# system_template = "You are a helpful assistant."
+
+# Chat variants with different models
+[functions.chat.variants.fast]
+type = "chat_completion"
+model = "gpt-3-5-turbo"
+# Optional: Model parameters
+# temperature = 0.7
+# max_tokens = 2000
+
+[functions.chat.variants.smart]
+type = "chat_completion"
+model = "gpt-4o"
+
+[functions.chat.variants.creative]
+type = "chat_completion"
+model = "claude-3-opus"
+# temperature = 0.9
+
+# JSON extraction function
+[functions.extract_json]
+type = "json"
+# JSON schema can be defined here or passed at runtime
+# schema = '''
+# {
+#   "type": "object",
+#   "properties": {
+#     "name": {"type": "string"},
+#     "age": {"type": "number"},
+#     "email": {"type": "string"}
+#   },
+#   "required": ["name", "email"]
+# }
+# '''
+
+[functions.extract_json.variants.default]
+type = "chat_completion"
+model = "gpt-4o-mini"
+# temperature = 0  # Lower temperature for structured extraction
+
+# Example: RAG (Retrieval Augmented Generation) function
+# [functions.rag_query]
+# type = "chat"
+# system_template = """
+# You are a helpful assistant with access to a knowledge base.
+# Use the provided context to answer questions accurately.
+# If the context doesn't contain relevant information, say so.
+#
+# Context:
+# {context}
+# """
+
+# [functions.rag_query.variants.default]
+# type = "chat_completion"
+# model = "gpt-4o-mini"
+
+# Example: Code Generation function
+# [functions.code_gen]
+# type = "chat"
+# system_template = "You are an expert programmer. Generate clean, efficient, and well-documented code."
+
+# [functions.code_gen.variants.python]
+# type = "chat_completion"
+# model = "gpt-4o"
+# system_template = "You are a Python expert. Follow PEP 8 conventions."
+
+# [functions.code_gen.variants.javascript]
+# type = "chat_completion"
+# model = "claude-3-sonnet"
+# system_template = "You are a JavaScript/TypeScript expert. Use modern ES6+ syntax."
+
+# =====================================
+# Tool Definitions (Optional)
+# =====================================
+
+# Define tools that models can use
+# [tools.web_search]
+# description = "Search the web for current information"
+# parameters = '''
+# {
+#   "type": "object",
+#   "properties": {
+#     "query": {
+#       "type": "string",
+#       "description": "The search query"
+#     }
+#   },
+#   "required": ["query"]
+# }
+# '''
+
+# [tools.calculator]
+# description = "Perform mathematical calculations"
+# parameters = '''
+# {
+#   "type": "object",
+#   "properties": {
+#     "expression": {
+#       "type": "string",
+#       "description": "The mathematical expression to evaluate"
+#     }
+#   },
+#   "required": ["expression"]
+# }
+# '''
+
+# =====================================
+# Metrics (Optional)
+# =====================================
+
+# Define custom metrics for evaluation
+# [metrics.accuracy]
+# type = "boolean"
+# description = "Whether the response was accurate"
+
+# [metrics.helpfulness]
+# type = "float"
+# description = "How helpful the response was (0-1)"
+# optimize = "maximize"
+
+# [metrics.latency]
+# type = "float"
+# description = "Response time in milliseconds"
+# optimize = "minimize"
+
+# =====================================
+# Experiments (Optional)
+# =====================================
+
+# A/B testing configuration
+# [experiments.model_comparison]
+# hypothesis = "GPT-4 provides better responses than GPT-3.5 for complex queries"
+# variants = ["functions.chat.variants.fast", "functions.chat.variants.smart"]
+# traffic_split = [0.5, 0.5]  # 50-50 split
+# metrics = ["accuracy", "helpfulness", "latency"]
+
+# =====================================
+# Templates (Optional)
+# =====================================
+
+# Reusable prompt templates
+# [templates.analysis]
+# content = """
+# Analyze the following text and provide:
+# 1. Main topics
+# 2. Sentiment
+# 3. Key insights
+#
+# Text: {text}
+# """
+
+# [templates.summary]
+# content = """
+# Summarize the following in {length} sentences:
+#
+# {content}
+# """
